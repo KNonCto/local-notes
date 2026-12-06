@@ -296,6 +296,7 @@ function toggleMenu(open?: boolean) {
 }
 
 $("btn-add").innerHTML = ICONS.plus;
+$("empty-add").innerHTML = ICONS.plus;
 $("menu-search").innerHTML = `${ICONS.search} Buscar <kbd>Ctrl+F</kbd>`;
 $("btn-top").innerHTML = ICONS.pin;
 $("btn-layout").innerHTML = ICONS.layout;
