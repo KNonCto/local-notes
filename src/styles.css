@@ -11,16 +11,13 @@
   --danger: #c53030;
   --shadow: 0 1px 2px #0000001a;
   --sel-mix: transparent;
+  /* Background of a search match */
+  --match: #ffb30080;
 
   /* Note colors: card background + strip on the left */
   --c-none: var(--card);
-  --c-yellow: #fff6c7;
-  --c-orange: #ffe4cc;
-  --c-red: #ffd9d6;
-  --c-pink: #fcdcef;
-  --c-purple: #e9ddff;
-  --c-blue: #d8e9ff;
-  --c-green: #d8f3dc;
+  /* Colored notes: their own color mixed into the card background */
+  --mix: 30%;
   --s-yellow: #e7b400;
   --s-orange: #f08a24;
   --s-red: #e5484d;
@@ -28,6 +25,14 @@
   --s-purple: #8e4ec6;
   --s-blue: #3e7de6;
   --s-green: #30a46c;
+  --s-coral: #f2704f;
+  --s-indigo: #5b5bd6;
+  --s-cyan: #06a6c4;
+  --s-teal: #12a594;
+  --s-mint: #3dcf8e;
+  --s-lime: #8db32a;
+  --s-brown: #a1693f;
+  --s-gray: #8b8d98;
 }
 
 :root[data-theme="dark"] {
@@ -41,13 +46,7 @@
   --hover: #ffffff12;
   --shadow: 0 1px 2px #0000004d;
   --sel-mix: #ffffff;
-  --c-yellow: #3d3519;
-  --c-orange: #40291a;
-  --c-red: #42201f;
-  --c-pink: #3d1f33;
-  --c-purple: #2f2442;
-  --c-blue: #1d2d45;
-  --c-green: #1c3527;
+  --match: #ffb30066;
 }
 
 * {
@@ -187,8 +186,7 @@ button {
   box-shadow: 0 6px 20px #00000033;
 }
 
-.menu > button,
-.menu-check {
+.menu > button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -204,9 +202,60 @@ button {
   color: var(--muted);
 }
 
-.menu > button:hover,
-.menu-check:hover {
+.menu > button:hover {
   background: var(--hover);
+}
+
+/* ---- On/off switches in the menu (dark mode, start with Windows) ---- */
+
+#menu {
+  width: min(260px, calc(100vw - 12px));
+}
+
+#menu-theme-icon,
+#menu-autostart-icon {
+  display: flex;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  transition: background 0.2s;
+}
+
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--accent);
+  box-shadow: 0 1px 2px #00000040;
+  transition: transform 0.2s;
+}
+
+.switch-knob svg {
+  width: 11px;
+  height: 11px;
+}
+
+.menu [role="switch"][aria-checked="true"] .switch {
+  background: var(--accent);
+}
+
+.menu [role="switch"][aria-checked="true"] .switch-knob {
+  transform: translateX(14px);
+  color: #3a3a40;
 }
 
 /* ---- Position & size panel ---- */
@@ -300,23 +349,68 @@ button {
 
 /* ---- Search ---- */
 
+/* Floating box at the top right, over the list. Closes only with its ×. */
 .searchbar {
-  padding: 8px 10px 0;
+  position: fixed;
+  top: 42px;
+  right: 8px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(260px, calc(100% - 16px));
+  padding: 3px 3px 3px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px #00000033;
+}
+
+.searchbar:focus-within {
+  border-color: var(--accent);
+}
+
+.search-icon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
 .searchbar input {
-  width: 100%;
-  padding: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 2px;
   font: inherit;
   color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  background: transparent;
+  border: 0;
   outline: none;
 }
 
-.searchbar input:focus {
-  border-color: var(--accent);
+/* Only our × closes it: hide the browser's own clear button. */
+.searchbar input::-webkit-search-cancel-button {
+  display: none;
+}
+
+#search-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+#search-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Room at the top of the list so the box doesn't cover the first note. */
+body:has(#searchbar:not([hidden])) #list {
+  padding-top: 52px;
 }
 
 /* ---- Notes ---- */
@@ -326,6 +420,10 @@ button {
   /* Without min-height: 0 the list grows past the window instead of scrolling. */
   min-height: 0;
   overflow-y: auto;
+  /* The list is redrawn whole on every change; the browser's "scroll anchoring"
+     would then nudge it as the new cards get their height. The app keeps the
+     scroll position itself (NotesView.render). */
+  overflow-anchor: none;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -361,14 +459,25 @@ button {
 }
 
 /* --tint = the note's own color; used for the left strip and the selected border. */
-.note { --tint: var(--muted); }
-.note[data-color="yellow"] { --tint: var(--s-yellow); }
-.note[data-color="orange"] { --tint: var(--s-orange); }
-.note[data-color="red"]    { --tint: var(--s-red); }
-.note[data-color="pink"]   { --tint: var(--s-pink); }
-.note[data-color="purple"] { --tint: var(--s-purple); }
-.note[data-color="blue"]   { --tint: var(--s-blue); }
-.note[data-color="green"]  { --tint: var(--s-green); }
+.note,
+.group,
+.mini,
+.trash-item { --tint: var(--muted); }
+[data-color="yellow"] { --tint: var(--s-yellow); }
+[data-color="orange"] { --tint: var(--s-orange); }
+[data-color="red"]    { --tint: var(--s-red); }
+[data-color="pink"]   { --tint: var(--s-pink); }
+[data-color="purple"] { --tint: var(--s-purple); }
+[data-color="blue"]   { --tint: var(--s-blue); }
+[data-color="green"]  { --tint: var(--s-green); }
+[data-color="coral"] { --tint: var(--s-coral); }
+[data-color="indigo"] { --tint: var(--s-indigo); }
+[data-color="cyan"] { --tint: var(--s-cyan); }
+[data-color="teal"] { --tint: var(--s-teal); }
+[data-color="mint"] { --tint: var(--s-mint); }
+[data-color="lime"] { --tint: var(--s-lime); }
+[data-color="brown"] { --tint: var(--s-brown); }
+[data-color="gray"] { --tint: var(--s-gray); }
 
 /* Selected (editing, or chosen with the keyboard): lighter shade of its own color */
 .note:focus-visible,
@@ -408,27 +517,27 @@ button {
 }
 
 .handle:hover::before,
-.chosen .handle::before {
+.chosen > .handle::before {
   width: 14px;
 }
 
 .handle:hover svg,
-.chosen .handle svg {
+.chosen > .handle svg {
   opacity: 0.9;
 }
 
+.note:not([data-color="none"]),
+.trash-item:not([data-color="none"]) {
+  background: color-mix(in srgb, var(--tint) var(--mix), var(--card));
+}
+
 .note[data-color="none"] .handle svg,
-.note[data-color="yellow"] .handle svg {
+.note[data-color="yellow"] .handle svg,
+.note[data-color="lime"] .handle svg,
+.note[data-color="mint"] .handle svg {
   color: #1d1d1f;
 }
 
-.note[data-color="yellow"] { background: var(--c-yellow); }
-.note[data-color="orange"] { background: var(--c-orange); }
-.note[data-color="red"]    { background: var(--c-red); }
-.note[data-color="pink"]   { background: var(--c-pink); }
-.note[data-color="purple"] { background: var(--c-purple); }
-.note[data-color="blue"]   { background: var(--c-blue); }
-.note[data-color="green"]  { background: var(--c-green); }
 
 /* Text column: the text box, plus the one-line preview of a folded note */
 .note-body {
@@ -438,6 +547,7 @@ button {
 }
 
 .note textarea {
+  position: relative; /* above its search marks */
   display: block;
   width: 100%;
   padding: 9px var(--reserve) 9px var(--text-left);
@@ -456,6 +566,40 @@ button {
   color: var(--muted);
 }
 
+/* ---- Search matches ----
+   A layer under the transparent text box (or group title) with the very same
+   text, laid out the same way, invisible except for the marked matches. */
+.marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  color: transparent;
+  pointer-events: none;
+}
+
+.note .marks {
+  padding: 9px var(--reserve) 9px var(--text-left);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 8;
+}
+
+.marks:empty {
+  display: none;
+}
+
+.marks mark {
+  color: transparent;
+  background: var(--match);
+  border-radius: 2px;
+}
+
+/* While searching everything shows unfolded, so the fold arrows have nothing to do. */
+.list.searching .b-fold {
+  visibility: hidden;
+}
+
 /* ---- Right side of the first line ----
    Fixed spots, measured from the right edge (4px margin, 24px buttons, 2px gaps):
      delete 4–28 · date 30–78 · pin 80–104 · color 106–130
@@ -464,7 +608,7 @@ button {
 .note { --reserve: 8px; }
 .note.has-date { --reserve: 82px; }
 .note.pinned { --reserve: 108px; }
-.note:has(:focus) { --reserve: 134px; }
+.note:has(textarea:focus) { --reserve: 134px; }
 
 .note-side {
   position: absolute;
@@ -623,6 +767,205 @@ button {
   cursor: grabbing;
 }
 
+/* ---- Groups ----
+   A container: a header (fold arrow, title, buttons) with its notes below.
+   Lightly tinted with its color, so the notes inside stand out as cards. */
+
+.group {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--tint) 14%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--tint) 30%, var(--border));
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  outline: none;
+  overflow: hidden;
+}
+
+.group[data-color="none"] {
+  background: color-mix(in srgb, var(--muted) 9%, var(--bg));
+  border-color: var(--border);
+}
+
+.group:focus-visible,
+.group:has(> .group-head :focus) {
+  border-color: color-mix(in srgb, var(--tint) 55%, var(--sel-mix));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 35%, transparent), var(--shadow);
+}
+
+.group[data-color="none"] > .handle svg,
+.group[data-color="yellow"] > .handle svg,
+.group[data-color="lime"] > .handle svg,
+.group[data-color="mint"] > .handle svg {
+  color: #1d1d1f;
+}
+
+.group-head {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 38px;
+  padding: 0 0 0 16px;
+  background: inherit;
+}
+
+/* Fixed spots from the right edge, like a note's (4px margin, 24px buttons, 2px gaps):
+     delete 4–28 · date 30–78 · pin 80–104 · color 106–130 · add 132–156
+   Same rule as notes: the title keeps clear of whatever shows when idle
+   (a date → 82px, a pinned pin → 108px, editing the title → all buttons, 160px). */
+.group { --reserve: 8px; }
+.group.has-date { --reserve: 82px; }
+.group.pinned { --reserve: 108px; }
+.group:has(> .group-head .group-title:focus) { --reserve: 160px; }
+
+.group-head .note-side {
+  top: 7px;
+}
+
+/* A long title goes on below, like a note's text: the arrow, the count and
+   the buttons stay on its first line. */
+.group-head .b-fold {
+  position: static;
+  display: grid;
+  flex-shrink: 0;
+  margin-top: 7px;
+}
+
+.group-title-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.group-title,
+.group-title-box .marks {
+  padding: 9px var(--reserve) 9px 4px;
+  font-weight: 600;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.group-title {
+  position: relative; /* above its search marks */
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  user-select: text;
+}
+
+.group-title::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.group-head:hover .note-side,
+.group:has(> .group-head :focus) > .group-head .note-side,
+.group:focus-visible > .group-head .note-side {
+  background: inherit;
+}
+
+.group-head:hover .note-side > *,
+.group:has(> .group-head :focus) > .group-head .note-side > *,
+.group:focus-visible > .group-head .note-side > * {
+  visibility: visible;
+}
+
+.group-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 8px 8px 16px;
+}
+
+.group.collapsed > .group-notes {
+  display: none;
+}
+
+/* ---- A folded group's contents, in miniature ----
+   One small square per item right inside it, in the item's color, under the
+   header. A group's square has a folder tab on top, so it reads as a group.
+   Clicking the row unfolds the group. */
+.group-minis {
+  display: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 1px 10px 10px 38px; /* lined up with the title */
+  cursor: pointer;
+}
+
+.group.collapsed > .group-minis:not(:empty) {
+  display: flex;
+}
+
+.mini {
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--tint);
+}
+
+/* No color: a neutral grey square, visible on any background. */
+.mini[data-color="none"] {
+  background: color-mix(in srgb, var(--muted) 45%, var(--card));
+}
+
+/* A group: the same square with a folder tab on its top left corner. */
+.mini-group {
+  margin-top: 3px;
+  border-top-left-radius: 0;
+}
+
+.mini-group::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 7px;
+  height: 4px;
+  background: inherit;
+  border-radius: 2px 2px 0 0;
+}
+
+/* An empty group says how to fill it; this also gives a place to drop notes. */
+.group-notes:empty::before {
+  content: "Arrastra aquí notas o grupos, o pulsa +";
+  padding: 6px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 6px;
+}
+
+/* ---- Menu under ＋ (Nota / Grupo) ---- */
+
+.add-menu {
+  min-width: 150px;
+}
+
+/* Opened from a group's +: Ctrl+N / Ctrl+G add loose items, so no hints. */
+.add-menu.in-group kbd {
+  display: none;
+}
+
+.add-menu svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
 /* ---- Empty state ---- */
 
 .empty {
@@ -692,6 +1035,14 @@ kbd {
 .swatch[data-color="purple"] { background: var(--s-purple); }
 .swatch[data-color="blue"]   { background: var(--s-blue); }
 .swatch[data-color="green"]  { background: var(--s-green); }
+.swatch[data-color="coral"] { background: var(--s-coral); }
+.swatch[data-color="indigo"] { background: var(--s-indigo); }
+.swatch[data-color="cyan"] { background: var(--s-cyan); }
+.swatch[data-color="teal"] { background: var(--s-teal); }
+.swatch[data-color="mint"] { background: var(--s-mint); }
+.swatch[data-color="lime"] { background: var(--s-lime); }
+.swatch[data-color="brown"] { background: var(--s-brown); }
+.swatch[data-color="gray"] { background: var(--s-gray); }
 
 /* ---- Toasts (stack at the bottom, newest on top) ---- */
 
@@ -738,14 +1089,20 @@ kbd {
   }
 }
 
-.toast-label {
-  flex-shrink: 0;
+/* One line only; whatever doesn't fit ends in "…" */
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.toast-heading {
+  font-size: 12px;
   color: #b9b7b2;
 }
 
-/* One line only; whatever doesn't fit ends in "…" */
 .toast-text {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -762,4 +1119,309 @@ kbd {
 
 .toast button:hover {
   background: #ffffff1a;
+}
+
+/* ---- Trash ---- */
+
+/* The trash takes the place of the notes list while it's open. */
+.trash {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+body.show-trash .trash {
+  display: flex;
+}
+
+body.show-trash #list,
+body.show-trash #empty,
+body.show-trash #no-results,
+body.show-trash #searchbar {
+  display: none !important;
+}
+
+/* In the trash, adding and searching are off until you go back. */
+body.show-trash #btn-add,
+body.show-trash #menu-search {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.trash-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 0 6px;
+}
+
+#trash-back {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+#trash-back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.trash-title {
+  flex: 1;
+  font-weight: 600;
+}
+
+#trash-count {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.trash-empty,
+.trash-actions button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.trash-empty:hover,
+.trash-actions button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.trash-hint {
+  margin: 4px 12px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.trash-list {
+  padding-top: 8px;
+}
+
+.trash-item {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 6px 14px;
+  background: var(--c-none);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* Same left strip as a normal note */
+.trash-item::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--tint);
+}
+
+/* Up to 3 lines of the text; it's read-only here. */
+.trash-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  opacity: 0.8;
+}
+
+.trash-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.trash-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.trash-left.soon {
+  color: var(--danger);
+}
+
+.trash-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.trash-actions .t-purge {
+  padding: 0 6px;
+}
+
+/* A group in the trash: its title, then a few of its notes */
+.trash-group-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.trash-group-title svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.trash-group-count {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.trash-group-note {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-left: 21px;
+  font-size: 12.5px;
+}
+
+/* A group inside the group: a small folder before its title. */
+.trash-group-note svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--muted);
+}
+
+/* A group's lines are already cut one by one. */
+.trash-group .trash-text {
+  display: block;
+  white-space: normal;
+}
+
+.trash .empty {
+  inset: 36px 0 0;
+}
+
+/* Count next to "Papelera" in the menu */
+.menu-count {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--muted);
+  background: var(--hover);
+  border-radius: 9px;
+}
+
+/* ---- Confirmation dialog (trash) ---- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  /* A fixed-limit column: otherwise a long one-line note preview widens it
+     past the window and the dialog ends up off-centre and cut off. */
+  grid-template-columns: minmax(0, 300px);
+  place-content: center;
+  place-items: center;
+  padding: 16px;
+  background: #00000059;
+  animation: fade-in 0.12s ease-out;
+}
+
+.dialog {
+  width: 100%;
+  min-width: 0;
+  padding: 14px 14px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px #00000059;
+  animation: dialog-in 0.14s ease-out;
+}
+
+.dialog p {
+  margin: 0;
+}
+
+.dialog-title {
+  font-weight: 600;
+}
+
+/* The note's text, cut to one line */
+.dialog-text {
+  margin-top: 6px !important;
+  padding: 6px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--hover);
+  border-radius: 6px;
+}
+
+.dialog-hint {
+  margin-top: 8px !important;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.dialog-actions button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+}
+
+.dialog-actions button:hover {
+  background: var(--hover);
+}
+
+.dialog-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dialog-actions .danger,
+.dialog-actions .danger:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+.dialog-actions .danger:hover {
+  filter: brightness(1.1);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.96); }
 }

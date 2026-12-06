@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFile, parseNotes, serializeFile, serializeNotes, type Note } from "./storage";
+import { parseFile, parseNotes, serializeFile, serializeNotes, WARNING, type Note } from "./storage";
 
 const base = (over: Partial<Note>): Note => ({
   id: "a1",
@@ -35,15 +35,23 @@ describe("notes.md format", () => {
     expect(notes.every((n) => n.id && n.color === "none")).toBe(true);
   });
 
-  it("keeps the widget title on the first line", () => {
+  it("keeps the widget title right after the warning", () => {
     const notes = [base({ text: "uno" })];
-    const text = serializeFile(notes, "Notas de Daniel");
-    expect(text.startsWith("<!-- title: Notas de Daniel -->\n")).toBe(true);
-    expect(parseFile(text)).toEqual({ title: "Notas de Daniel", notes });
-    expect(serializeFile(notes, "  ")).toBe(serializeNotes(notes));
+    const text = serializeFile(notes, "Notas de KNonCto");
+    expect(text.startsWith(`${WARNING}\n<!-- title: Notas de KNonCto -->\n`)).toBe(true);
+    expect(parseFile(text)).toEqual({ title: "Notas de KNonCto", notes });
+    expect(serializeFile(notes, "  ")).toBe(`${WARNING}\n\n${serializeNotes(notes)}`);
     expect(parseFile(serializeNotes(notes))).toEqual({ notes });
-    expect(serializeFile([], "Mis notas")).toBe("<!-- title: Mis notas -->\n\n");
+    expect(serializeFile([], "Mis notas")).toBe(`${WARNING}\n<!-- title: Mis notas -->\n\n`);
     expect(parseFile("<!-- title: Mis notas -->\n\n")).toEqual({ title: "Mis notas", notes: [] });
+  });
+
+  it("starts the file with a do-not-edit warning that isn't read as a note", () => {
+    const notes = [base({ text: "uno" }), base({ id: "b2", text: "dos" })];
+    const text = serializeFile(notes);
+    expect(text.split("\n")[0]).toBe(WARNING);
+    expect(parseFile(text)).toEqual({ notes });
+    expect(parseFile(serializeFile([]))).toEqual({ notes: [] });
   });
 
   it("handles an empty file", () => {

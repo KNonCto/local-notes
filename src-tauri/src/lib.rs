@@ -5,7 +5,6 @@ use std::time::UNIX_EPOCH;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WindowEvent};
-use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const NOTES_FILE: &str = "notes.md";
@@ -15,13 +14,13 @@ fn state_flags() -> StateFlags {
     StateFlags::all() & !StateFlags::VISIBLE
 }
 
-/// %APPDATA%\desktop-notes\notes.md
+/// %APPDATA%\local-notes\notes.md
 fn notes_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .data_dir()
         .map_err(|e| e.to_string())?
-        .join("desktop-notes");
+        .join("local-notes");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir.join(NOTES_FILE))
 }
@@ -71,17 +70,6 @@ fn notes_mtime(app: AppHandle) -> Result<u64, String> {
     Ok(mtime_of(&notes_path(&app)?))
 }
 
-#[tauri::command]
-fn open_notes_file(app: AppHandle) -> Result<(), String> {
-    let path = notes_path(&app)?;
-    if !path.exists() {
-        fs::write(&path, "").map_err(|e| e.to_string())?;
-    }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
-}
-
 /// Whether the (primary) mouse button is held down right now, anywhere on screen.
 /// Used to wait until a window drag ends before snapping it to an edge.
 #[tauri::command]
@@ -125,12 +113,10 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::new()
                 .with_state_flags(state_flags())
                 .build())
-        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             load_notes,
             save_notes,
             notes_mtime,
-            open_notes_file,
             mouse_down
         ])
         .setup(|app| {
@@ -140,7 +126,7 @@ pub fn run() {
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Notas")
+                .tooltip("Local Notes")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {

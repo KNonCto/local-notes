@@ -13,21 +13,21 @@
         document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
-    <title>Notas</title>
+    <title>Local Notes</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
 
   <body>
     <header class="titlebar" data-tauri-drag-region>
       <span class="title" data-tauri-drag-region
-        ><span id="title-name" class="title-name">Notas</span
+        ><span id="title-name" class="title-name">Local Notes</span
       ></span>
       <div class="actions">
-        <button id="btn-add" aria-label="Nueva nota (Ctrl+N)">＋</button>
+        <button id="btn-add" aria-label="Nueva nota o grupo">＋</button>
         <button id="btn-top" aria-label="Siempre encima">📌</button>
         <button id="btn-layout" aria-label="Posición y tamaño"></button>
         <button id="btn-menu" aria-label="Más opciones">⋯</button>
-        <button id="btn-hide" aria-label="Ocultar (Esc)">✕</button>
+        <button id="btn-hide" aria-label="Ocultar">✕</button>
       </div>
       <div id="layout" class="menu layout" hidden>
         <div class="layout-label">Tamaño</div>
@@ -35,16 +35,28 @@
         <div class="layout-label">Posición</div>
         <div id="layout-screen" class="layout-screen"></div>
       </div>
+      <div id="add-menu" class="menu add-menu" hidden>
+        <button id="add-note"></button>
+        <button id="add-group"></button>
+      </div>
       <div id="menu" class="menu" hidden>
         <button id="menu-search"></button>
-        <button id="menu-theme"></button>
-        <button id="menu-open">Abrir notes.md</button>
-        <label class="menu-check"><input type="checkbox" id="menu-autostart" /> Iniciar con Windows</label>
+        <button id="menu-trash"></button>
+        <button id="menu-theme" role="switch" aria-checked="false">
+          <span id="menu-theme-icon"></span> Modo oscuro
+          <span class="switch" aria-hidden="true"><span class="switch-knob"></span></span>
+        </button>
+        <button id="menu-autostart" role="switch" aria-checked="false">
+          <span id="menu-autostart-icon"></span> Iniciar con Windows
+          <span class="switch" aria-hidden="true"><span class="switch-knob"></span></span>
+        </button>
       </div>
     </header>
 
-    <div id="searchbar" class="searchbar" hidden>
+    <div id="searchbar" class="searchbar" role="search" hidden>
+      <span id="search-icon" class="search-icon"></span>
       <input id="search" type="search" placeholder="Buscar en las notas…" spellcheck="false" />
+      <button id="search-close" aria-label="Cerrar búsqueda"></button>
     </div>
 
     <main id="list" class="list"></main>
@@ -52,6 +64,35 @@
     <div id="empty" class="empty" hidden>
       <p>Aún no hay notas.</p>
       <p class="hint">Pulsa <kbd>＋</kbd> o <kbd>Ctrl</kbd>+<kbd>N</kbd></p>
+    </div>
+
+    <div id="no-results" class="empty" hidden>
+      <p>Sin resultados</p>
+    </div>
+
+    <section id="trash" class="trash">
+      <div class="trash-head">
+        <button id="trash-back" aria-label="Volver a las notas"></button>
+        <span class="trash-title">Papelera <span id="trash-count"></span></span>
+        <button id="trash-empty" class="trash-empty">Vaciar todo</button>
+      </div>
+      <p class="trash-hint">Las notas se eliminan para siempre 30 días después de borrarlas.</p>
+      <div id="trash-list" class="list trash-list"></div>
+      <div id="trash-none" class="empty" hidden>
+        <p>La papelera está vacía.</p>
+      </div>
+    </section>
+
+    <div id="confirm" class="dialog-backdrop" hidden>
+      <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+        <p id="confirm-title" class="dialog-title"></p>
+        <p id="confirm-text" class="dialog-text"></p>
+        <p id="confirm-hint" class="dialog-hint"></p>
+        <div class="dialog-actions">
+          <button id="confirm-no">Cancelar</button>
+          <button id="confirm-yes" class="danger"></button>
+        </div>
+      </div>
     </div>
 
     <div id="palette" class="palette" hidden></div>

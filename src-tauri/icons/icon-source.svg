@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- App icon: an "N" with no background. Dark gray uprights and an orange
+       diagonal, each with a lighter border like a selected note (the color at
+       55% over white). Scaled up to fill the icon.
+       Regenerate every size with: npx tauri icon src-tauri/icons/icon-source.svg -->
+  <g transform="translate(512 512) scale(1.7) translate(-512 -512)">
+    <!-- Diagonal: orange, behind the two uprights (border = wider line under the fill line) -->
+    <line x1="342" y1="322" x2="682" y2="702" stroke="#f7bf87" stroke-width="166" stroke-linecap="round"/>
+    <line x1="342" y1="322" x2="682" y2="702" stroke="#f08a24" stroke-width="130" stroke-linecap="round"/>
+
+    <!-- paint-order="stroke": the fill covers the inner half of the stroke, so
+         the lighter color only shows as an outer border. -->
+    <g stroke-width="36" paint-order="stroke" fill="#33322f" stroke="#8f8e8c">
+      <rect x="277" y="257" width="130" height="510" rx="65"/>
+      <rect x="617" y="257" width="130" height="510" rx="65"/>
+    </g>
+  </g>
+</svg>

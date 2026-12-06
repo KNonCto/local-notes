@@ -9,8 +9,8 @@ import {
   PhysicalSize,
 } from "@tauri-apps/api/window";
 
-// Quick window placement: pick a size and a spot on the screen. It only moves
-// and resizes the window once; afterwards it can be dragged and resized freely.
+// Quick window placement: a size changes only the size, a spot only moves the
+// window. It's done once; afterwards it can be dragged and resized freely.
 
 export type SizeKey = "small" | "medium" | "tall";
 export type Spot = `${"top" | "middle" | "bottom"}-${"left" | "center" | "right"}`;
@@ -30,9 +30,13 @@ export const SPOTS: Spot[] = [
 /** Gap left between the window and the screen edges (logical px). */
 const MARGIN = 12;
 
-/** Widest the window can be dragged (logical px): a bit more than "Alto" (360).
+/** Preset widths (logical px). */
+const PRESET_WIDTH: Record<SizeKey, number> = { small: 300, medium: 380, tall: 440 };
+
+/** Widest the window can be dragged (logical px), also used when snapped to an edge.
+ *  Never less than the widest preset, so any preset can also be reached by hand.
  *  The minimum (260 × 320, a bit less than "Pequeño") is in tauri.conf.json. */
-const MAX_WIDTH = 420;
+const MAX_WIDTH = Math.max(520, ...Object.values(PRESET_WIDTH));
 
 /**
  * Caps how big the window can be resized: MAX_WIDTH wide, and as tall as the
@@ -47,37 +51,108 @@ export async function limitWindowSize(monitor?: Monitor | null) {
 
 /** Width and height in logical px, given the usable screen height. */
 function sizeFor(key: SizeKey, screenH: number) {
-  if (key === "small") return { w: 300, h: 400 };
-  if (key === "medium") return { w: 340, h: Math.round(screenH * 0.6) };
-  return { w: 360, h: screenH - 2 * MARGIN };
+  const w = PRESET_WIDTH[key];
+  if (key === "small") return { w, h: 400 };
+  if (key === "medium") return { w, h: Math.round(screenH * 0.6) };
+  return { w, h: screenH - 2 * MARGIN };
 }
 
-export async function placeWindow(size: SizeKey, spot: Spot) {
-  const monitor = await currentMonitor();
-  if (!monitor) return;
-  // Work area = the screen minus the taskbar, in physical pixels.
-  const { position: wp, size: ws } = monitor.workArea;
-  const scale = monitor.scaleFactor;
+/** A preset's size in physical px on this screen, kept inside the margins. */
+function presetSize(key: SizeKey, m: Monitor) {
+  const { size: ws } = m.workArea;
+  const scale = m.scaleFactor;
   const margin = Math.round(MARGIN * scale);
-  await limitWindowSize(monitor);
+  const s = sizeFor(key, ws.height / scale);
+  return {
+    w: Math.min(Math.round(s.w * scale), ws.width - 2 * margin),
+    h: Math.min(Math.round(s.h * scale), ws.height - 2 * margin),
+  };
+}
 
-  // Size of the visible window (setSize sets exactly this part).
-  const s = sizeFor(size, ws.height / scale);
-  const w = Math.min(Math.round(s.w * scale), ws.width - 2 * margin);
-  const h = Math.min(Math.round(s.h * scale), ws.height - 2 * margin);
-
-  // Where the visible window goes: the same margin on every side, true center in the middle.
+/** Where a w × h window goes for a spot (physical px): the same margin on every side, true center in the middle. */
+function spotPosition(spot: Spot, w: number, h: number, m: Monitor) {
+  const { position: wp, size: ws } = m.workArea;
+  const margin = Math.round(MARGIN * m.scaleFactor);
   const [v, hz] = spot.split("-");
   const x =
     hz === "left" ? wp.x + margin : hz === "right" ? wp.x + ws.width - w - margin : wp.x + Math.round((ws.width - w) / 2);
   const y =
     v === "top" ? wp.y + margin : v === "bottom" ? wp.y + ws.height - h - margin : wp.y + Math.round((ws.height - h) / 2);
+  return { x, y };
+}
 
-  await setVisibleRect(x, y, w, h);
+/** The visible window's position and size (physical px). */
+async function visibleRect() {
+  const win = getCurrentWindow();
+  const [p, s] = await Promise.all([win.innerPosition(), win.innerSize()]);
+  return { x: p.x, y: p.y, w: s.width, h: s.height };
+}
+
+/** A few pixels of slack, for rounding. */
+const near = (a: number, b: number) => Math.abs(a - b) <= 3;
+
+/**
+ * Which preset size and which spots the window is at right now. A window as
+ * tall as the screen is at the top, middle and bottom spots all at once.
+ */
+export async function currentLayout(): Promise<{ size: SizeKey | null; spots: Spot[] }> {
+  const m = await currentMonitor();
+  if (!m) return { size: null, spots: [] };
+  const r = await visibleRect();
+  const size =
+    SIZES.map((s) => s.key).find((key) => {
+      const p = presetSize(key, m);
+      return near(p.w, r.w) && near(p.h, r.h);
+    }) ?? null;
+  const spots = SPOTS.filter((spot) => {
+    const p = spotPosition(spot, r.w, r.h, m);
+    return near(p.x, r.x) && near(p.y, r.y);
+  });
+  return { size, spots };
+}
+
+/** Keeps a w × h window at (x, y) inside the screen's margins. */
+function clampToScreen(x: number, y: number, w: number, h: number, m: Monitor) {
+  const { position: wp, size: ws } = m.workArea;
+  const margin = Math.round(MARGIN * m.scaleFactor);
+  return {
+    x: Math.max(wp.x + margin, Math.min(x, wp.x + ws.width - w - margin)),
+    y: Math.max(wp.y + margin, Math.min(y, wp.y + ws.height - h - margin)),
+  };
+}
+
+/**
+ * Changes only the size. A window placed at a spot (`spot`) stays at that
+ * spot; otherwise its top-left corner stays put (moving only to stay on screen).
+ */
+export async function resizeTo(key: SizeKey, spot: Spot | null) {
+  const m = await currentMonitor();
+  if (!m) return;
+  await limitWindowSize(m);
+  const r = await visibleRect();
+  const { w, h } = presetSize(key, m);
+  const p = spot ? spotPosition(spot, w, h, m) : clampToScreen(r.x, r.y, w, h, m);
+  await setVisibleRect(p.x, p.y, w, h);
+}
+
+/** Moves the window to a spot, keeping its size (shrunk only if it doesn't fit). */
+export async function moveTo(spot: Spot) {
+  const m = await currentMonitor();
+  if (!m) return;
+  const { size: ws } = m.workArea;
+  const margin = Math.round(MARGIN * m.scaleFactor);
+  const r = await visibleRect();
+  const w = Math.min(r.w, ws.width - 2 * margin);
+  const h = Math.min(r.h, ws.height - 2 * margin);
+  const p = spotPosition(spot, w, h, m);
+  await setVisibleRect(p.x, p.y, w, h);
 }
 
 /** Our own moves shouldn't count as the user dragging the window. */
 let ignoreMovesUntil = 0;
+
+/** Whether a move happening now is one of ours (not the user dragging the window). */
+export const isOwnMove = () => Date.now() < ignoreMovesUntil;
 
 /** Puts the visible part of the window exactly at (x, y) with size w × h (physical px). */
 async function setVisibleRect(x: number, y: number, w: number, h: number) {
