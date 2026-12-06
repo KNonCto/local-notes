@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script>
+      // Apply the saved theme before the first paint so there's no flash.
+      try {
+        var t = localStorage.getItem("theme");
+        if (t !== "light" && t !== "dark")
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <title>Notas</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <header class="titlebar" data-tauri-drag-region>
+      <span class="title" data-tauri-drag-region
+        ><span id="title-name" class="title-name">Notas</span
+      ></span>
+      <div class="actions">
+        <button id="btn-add" aria-label="Nueva nota (Ctrl+N)">＋</button>
+        <button id="btn-top" aria-label="Siempre encima">📌</button>
+        <button id="btn-layout" aria-label="Posición y tamaño"></button>
+        <button id="btn-menu" aria-label="Más opciones">⋯</button>
+        <button id="btn-hide" aria-label="Ocultar (Esc)">✕</button>
+      </div>
+      <div id="layout" class="menu layout" hidden>
+        <div class="layout-label">Tamaño</div>
+        <div id="layout-sizes" class="layout-sizes"></div>
+        <div class="layout-label">Posición</div>
+        <div id="layout-screen" class="layout-screen"></div>
+      </div>
+      <div id="menu" class="menu" hidden>
+        <button id="menu-search"></button>
+        <button id="menu-theme"></button>
+        <button id="menu-open">Abrir notes.md</button>
+        <label class="menu-check"><input type="checkbox" id="menu-autostart" /> Iniciar con Windows</label>
+      </div>
+    </header>
+
+    <div id="searchbar" class="searchbar" hidden>
+      <input id="search" type="search" placeholder="Buscar en las notas…" spellcheck="false" />
+    </div>
+
+    <main id="list" class="list"></main>
+
+    <div id="empty" class="empty" hidden>
+      <p>Aún no hay notas.</p>
+      <p class="hint">Pulsa <kbd>＋</kbd> o <kbd>Ctrl</kbd>+<kbd>N</kbd></p>
+    </div>
+
+    <div id="palette" class="palette" hidden></div>
+    <div id="toasts" class="toasts"></div>
+  </body>
+</html>
